@@ -4,6 +4,17 @@
   <!-- Trakyo -->
   <script src="https://go.hiredindata.com/api/js/latest.js"></script>
   <script src="/hid-params.js"></script>
+  <!-- Meta Pixel -->
+  <script>
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+  n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+  n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+  t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+  document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  fbq('init', '1755736025502101');
+  fbq('track', 'PageView');
+  </script>
+  <noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=1755736025502101&ev=PageView&noscript=1"></noscript>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Land Your Dream Data, ML or AI Job By January 2027 | Hired in Data</title>
@@ -473,10 +484,20 @@ function fb(img){img.onerror=null;img.src=img.dataset.remote||("https://webinar.
 // with the parameters added, and stops Tally's handler from running after it.
 var THANK_YOU_URL="https://registered.hiredindata.com/";
 var hidRedirected=false;
+// Tell the Meta Pixel someone registered (once), as a standard Lead event.
+var hidLeadSent=false;
+function hidTrackLead(){
+  if(hidLeadSent)return;
+  hidLeadSent=true;
+  try{if(window.fbq)fbq("track","Lead",{content_name:"Webinar registration"});}catch(err){}
+}
 function hidGo(url){
   if(hidRedirected)return;
   hidRedirected=true;
-  window.location.href=window.hidForward?window.hidForward(url):url;
+  hidTrackLead();
+  var dest=window.hidForward?window.hidForward(url):url;
+  // Give the pixel a moment to send the Lead event before the page unloads.
+  setTimeout(function(){window.location.href=dest;},400);
 }
 window.addEventListener("message",function(e){
   if(e.origin!=="https://tally.so")return;
@@ -489,6 +510,7 @@ window.addEventListener("message",function(e){
     e.stopImmediatePropagation();
     hidGo(url);
   }else if(m.event==="Tally.FormSubmitted"){
+    hidTrackLead();
     // No redirect set in Tally: go to the thank-you page ourselves. Wait a
     // moment first so a Tally.FormRedirect, if one is coming, can take over.
     setTimeout(function(){hidGo(THANK_YOU_URL);},800);
