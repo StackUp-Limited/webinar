@@ -11,7 +11,8 @@
   n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
   t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
   document,'script','https://connect.facebook.net/en_US/fbevents.js');
-  fbq('init', '1755736025502101');
+  var HID_PIXEL_ID='1755736025502101';
+  fbq('init', HID_PIXEL_ID);
   fbq('track', 'PageView');
   </script>
   <noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=1755736025502101&ev=PageView&noscript=1"></noscript>
@@ -485,11 +486,38 @@ function fb(img){img.onerror=null;img.src=img.dataset.remote||("https://webinar.
 var THANK_YOU_URL="https://registered.hiredindata.com/";
 var hidRedirected=false;
 // Tell the Meta Pixel someone registered (once), as a standard Lead event.
+// When Tally's submit message carries the answers, pass the registrant's
+// email, phone and first name to the pixel first ("advanced matching": the
+// pixel hashes them in the browser before sending), so Meta can match this
+// registration to the same person's later booking and purchase from Aura.
 var hidLeadSent=false;
-function hidTrackLead(){
+function hidAnswer(f){
+  var a=f&&f.answer!==undefined?f.answer:f&&f.value;
+  if(a&&typeof a==="object")a=a.value!==undefined?a.value:a.raw;
+  if(Array.isArray(a))a=a[0];
+  return typeof a==="string"?a.trim():"";
+}
+function hidUserData(payload){
+  var ud={},fields=payload&&payload.fields;
+  if(!Array.isArray(fields))return null;
+  fields.forEach(function(f){
+    var t=String(f.title||f.label||"").toLowerCase(),v=hidAnswer(f);
+    if(!v)return;
+    if(!ud.em&&(/e-?mail/.test(t)||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)))ud.em=v.toLowerCase();
+    else if(!ud.ph&&/phone/.test(t)){var d=v.replace(/\D/g,"");if(d.length>=7)ud.ph=d;}
+    else if(!ud.fn&&/first name/.test(t))ud.fn=v.toLowerCase();
+  });
+  return (ud.em||ud.ph)?ud:null;
+}
+function hidTrackLead(payload){
   if(hidLeadSent)return;
   hidLeadSent=true;
-  try{if(window.fbq)fbq("track","Lead",{content_name:"Webinar registration"});}catch(err){}
+  try{
+    if(!window.fbq)return;
+    var ud=hidUserData(payload);
+    if(ud)fbq("init",HID_PIXEL_ID,ud);
+    fbq("track","Lead",{content_name:"Webinar registration"});
+  }catch(err){}
 }
 function hidGo(url){
   if(hidRedirected)return;
@@ -508,9 +536,10 @@ window.addEventListener("message",function(e){
     var url=THANK_YOU_URL;
     try{var u=new URL(m.payload&&m.payload.url);if(/^https?:$/.test(u.protocol))url=u.href;}catch(err){}
     e.stopImmediatePropagation();
-    hidGo(url);
+    // Let Tally's FormSubmitted message (which carries the answers) land first.
+    setTimeout(function(){hidGo(url);},150);
   }else if(m.event==="Tally.FormSubmitted"){
-    hidTrackLead();
+    hidTrackLead(m.payload);
     // No redirect set in Tally: go to the thank-you page ourselves. Wait a
     // moment first so a Tally.FormRedirect, if one is coming, can take over.
     setTimeout(function(){hidGo(THANK_YOU_URL);},800);
