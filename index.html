@@ -485,11 +485,13 @@ function fb(img){img.onerror=null;img.src=img.dataset.remote||("https://webinar.
 // with the parameters added, and stops Tally's handler from running after it.
 var THANK_YOU_URL="https://registered.hiredindata.com/";
 var hidRedirected=false;
-// Tell the Meta Pixel someone registered (once), as a standard Lead event.
-// When Tally's submit message carries the answers, pass the registrant's
-// email, phone and first name to the pixel first ("advanced matching": the
-// pixel hashes them in the browser before sending), so Meta can match this
-// registration to the same person's later booking and purchase from Aura.
+// Tell the Meta Pixel someone registered, as the standard CompleteRegistration
+// event (what the campaigns optimise for). When Tally's submit message carries
+// the answers, pass the registrant's email, phone and first name to the pixel
+// first ("advanced matching": the pixel hashes them in the browser before
+// sending), so Meta can match this registration to the same person's later
+// booking and purchase from Aura. A hid_reg cookie on hiredindata.com tells
+// the thank-you page not to count the same registration again.
 var hidLeadSent=false;
 function hidAnswer(f){
   var a=f&&f.answer!==undefined?f.answer:f&&f.value;
@@ -516,7 +518,11 @@ function hidTrackLead(payload){
     if(!window.fbq)return;
     var ud=hidUserData(payload);
     if(ud)fbq("init",HID_PIXEL_ID,ud);
-    fbq("track","Lead",{content_name:"Webinar registration"});
+    // The Tally submission id doubles as the event id, so a server-side copy
+    // of this event (Conversions API) sent with the same id is deduplicated.
+    var sid=payload&&(payload.id||payload.submissionId);
+    fbq("track","CompleteRegistration",{content_name:"Webinar registration"},sid?{eventID:"reg-"+sid}:undefined);
+    document.cookie="hid_reg=1; Max-Age=2592000; Path=/; Domain=hiredindata.com; SameSite=Lax; Secure";
   }catch(err){}
 }
 function hidGo(url){
