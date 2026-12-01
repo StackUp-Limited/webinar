@@ -525,11 +525,6 @@ function fb(img){img.onerror=null;img.src=img.dataset.remote||("https://webinar.
     setTimeout(tick,1000);
   }
   tick();
-  // Show the start time in the visitor's own timezone too
-  try{
-    var local=new Date(target).toLocaleTimeString([], {hour:"numeric",minute:"2-digit",timeZoneName:"short"});
-    if(!/EST|GMT-5|PST|GMT-8/.test(local)) document.getElementById("localTime").textContent="6pm ET / 3pm PT ("+local+" your time)";
-  }catch(e){}
   document.getElementById("yr").textContent=new Date().getFullYear();
 })();
 
