@@ -587,7 +587,12 @@ function hidTrackLead(payload){
 function hidGo(url){
   if(hidRedirected)return;
   hidRedirected=true;
-  hidTrackLead();
+  // Normally FormSubmitted has already sent the event with the answers. If it
+  // never arrived, still send it once, with the submission id from Tally's
+  // redirect URL (?sid=...) as the event ID so it can be deduplicated.
+  var sid=null;
+  try{sid=new URL(url,window.location.href).searchParams.get("sid");}catch(err){}
+  hidTrackLead(sid?{id:sid}:undefined);
   var dest=window.hidForward?window.hidForward(url):url;
   // Give the pixel a moment to send the Lead event before the page unloads.
   setTimeout(function(){window.location.href=dest;},400);
@@ -601,8 +606,9 @@ window.addEventListener("message",function(e){
     var url=THANK_YOU_URL;
     try{var u=new URL(m.payload&&m.payload.url);if(/^https?:$/.test(u.protocol))url=u.href;}catch(err){}
     e.stopImmediatePropagation();
-    // Let Tally's FormSubmitted message (which carries the answers) land first.
-    setTimeout(function(){hidGo(url);},150);
+    // Let Tally's FormSubmitted message (which carries the answers and the
+    // submission id) land first, so the event goes out with them.
+    setTimeout(function(){hidGo(url);},700);
   }else if(m.event==="Tally.FormSubmitted"){
     hidTrackLead(m.payload);
     // No redirect set in Tally: go to the thank-you page ourselves. Wait a
